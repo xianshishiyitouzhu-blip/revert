@@ -9,6 +9,13 @@ import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
 import { UnifiedJob } from '../../models/unified/job';
 import { JobService } from '../../generated/typescript/api/resources/ats/resources/job/service/JobService';
+import {
+    clampWorkdayLimit,
+    computeNextCursor,
+    extractWorkdayList,
+    resolveWorkdayUrls,
+    workdayRequest,
+} from './workday';
 
 const objType = AtsStandardObjects.job;
 
@@ -78,6 +85,29 @@ const jobServiceAts = new JobService(
 
                         const unifiedJob: any = await unifyObject<any, UnifiedJob>({
                             obj: result.data.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedJob,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        const { restV1Base } = resolveWorkdayUrls(connection);
+
+                        const data = await workdayRequest({
+                            method: 'get',
+                            url: `${restV1Base}/jobPostings/${jobId}`,
+                            token: thirdPartyToken,
+                        });
+
+                        const unifiedJob: any = await unifyObject<any, UnifiedJob>({
+                            obj: data,
                             tpId: thirdPartyId,
                             objType,
                             tenantSchemaMappingId: connection.schema_mapping_id,
@@ -240,6 +270,40 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        const { restV1Base } = resolveWorkdayUrls(connection);
+                        const limit = clampWorkdayLimit(pageSize);
+                        const offset = cursor ? parseInt(String(cursor)) || 0 : 0;
+
+                        const data = await workdayRequest({
+                            method: 'get',
+                            url: `${restV1Base}/jobPostings`,
+                            token: thirdPartyToken,
+                            params: { ...(fields || {}), limit, offset },
+                        });
+
+                        const { items, total } = extractWorkdayList(data);
+                        const unifiedJobs = await Promise.all(
+                            items.map(async (job: any) => {
+                                return await unifyObject<any, UnifiedJob>({
+                                    obj: job,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        res.send({
+                            status: 'ok',
+                            next: computeNextCursor({ offset, limit, count: items.length, total }),
+                            previous: undefined,
+                            results: unifiedJobs,
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -329,6 +393,17 @@ const jobServiceAts = new JobService(
                             message: 'Lever job created',
                             result: result.data.data,
                         });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Workday job postings are created/managed through
+                        // requisition business processes; the public REST
+                        // API documents reads only.
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
                         break;
                     }
                     default: {
@@ -428,6 +503,17 @@ const jobServiceAts = new JobService(
                         });
                         break;
                     }
+                    case TP_ID.workday: {
+                        // Workday job postings are created/managed through
+                        // requisition business processes; the public REST
+                        // API documents reads only.
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -470,6 +556,14 @@ const jobServiceAts = new JobService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

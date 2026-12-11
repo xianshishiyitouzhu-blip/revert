@@ -535,6 +535,29 @@ export const preprocessUnifyObject = <T extends Record<string, any>>({
                 };
             },
         },
+        [TP_ID.workday]: {
+            [AtsStandardObjects.candidate]: (obj: T) => {
+                // Workday prospects carry a single `candidate.email` string;
+                // the unified model expects {value, type}[].
+                const email = obj.candidate?.email;
+                return {
+                    ...obj,
+                    email_addresses: email ? [{ value: email, type: undefined }] : [],
+                };
+            },
+            [AtsStandardObjects.job]: (obj: T) => {
+                // Workday jobPostings reference a single company organization
+                // and a single primary location ({id, descriptor} each); the
+                // unified model expects arrays.
+                return {
+                    ...obj,
+                    departments: obj.company ? [{ id: obj.company.id, name: obj.company.descriptor }] : [],
+                    offices: obj.primaryLocation
+                        ? [{ id: obj.primaryLocation.id, name: obj.primaryLocation.descriptor }]
+                        : [],
+                };
+            },
+        },
     };
     const transformFn = (preprocessMap[tpId] || {})[objType];
     return transformFn ? transformFn(obj) : obj;
@@ -693,6 +716,7 @@ export const postprocessDisUnifyAtsObject = <T extends Record<string, any>>({
     const preprocessMap: Record<ATS_TP_ID, Record<any, Function>> = {
         [TP_ID.greenhouse]: {},
         [TP_ID.lever]: {},
+        [TP_ID.workday]: {},
     };
     const transformFn = (preprocessMap[tpId] || {})[objType];
     return transformFn ? transformFn(obj) : obj;

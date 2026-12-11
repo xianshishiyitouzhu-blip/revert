@@ -9,6 +9,13 @@ import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
 import { UnifiedCandidate } from '../../models/unified/candidate';
 import { CandidateService } from '../../generated/typescript/api/resources/ats/resources/candidate/service/CandidateService';
+import {
+    clampWorkdayLimit,
+    computeNextCursor,
+    extractWorkdayList,
+    resolveWorkdayUrls,
+    workdayRequest,
+} from './workday';
 
 const objType = AtsStandardObjects.candidate;
 
@@ -91,6 +98,29 @@ const candidateServiceAts = new CandidateService(
                         break;
                     }
 
+                    case TP_ID.workday: {
+                        const { recruitingBase } = resolveWorkdayUrls(connection);
+
+                        const data = await workdayRequest({
+                            method: 'get',
+                            url: `${recruitingBase}/prospects/${candidateId}`,
+                            token: thirdPartyToken,
+                        });
+
+                        const unifiedCandidate: any = await unifyObject<any, UnifiedCandidate>({
+                            obj: data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedCandidate,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -238,6 +268,40 @@ const candidateServiceAts = new CandidateService(
                         break;
                     }
 
+                    case TP_ID.workday: {
+                        const { recruitingBase } = resolveWorkdayUrls(connection);
+                        const limit = clampWorkdayLimit(pageSize);
+                        const offset = cursor ? parseInt(String(cursor)) || 0 : 0;
+
+                        const data = await workdayRequest({
+                            method: 'get',
+                            url: `${recruitingBase}/prospects`,
+                            token: thirdPartyToken,
+                            params: { ...(fields || {}), limit, offset },
+                        });
+
+                        const { items, total } = extractWorkdayList(data);
+                        const unifiedCandidates = await Promise.all(
+                            items.map(async (candidate: any) => {
+                                return await unifyObject<any, UnifiedCandidate>({
+                                    obj: candidate,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        res.send({
+                            status: 'ok',
+                            next: computeNextCursor({ offset, limit, count: items.length, total }),
+                            previous: undefined,
+                            results: unifiedCandidates,
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -330,6 +394,43 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        // Workday's Add Prospect requires a country; it is not
+                        // part of the unified candidate model, so it is passed
+                        // via the "fields" parameter (same pattern as
+                        // Greenhouse's onBehalfOf / Lever's perform_as).
+                        if (!fields || (fields && !fields.country)) {
+                            throw new NotFoundError({
+                                error: 'The query parameter "country" (a Workday country id, e.g. "USA") is required and should be included in the "fields" parameter.',
+                            });
+                        }
+
+                        const { recruitingBase } = resolveWorkdayUrls(connection);
+
+                        const prospect: any = { ...candidate };
+                        delete prospect.id;
+                        prospect.candidate = {
+                            ...(prospect.candidate || {}),
+                            name: {
+                                ...(prospect.candidate?.name || {}),
+                                country: { id: fields.country },
+                            },
+                        };
+                        if (fields.contactConsent !== undefined) {
+                            prospect.contactConsent = fields.contactConsent;
+                        }
+
+                        const data = await workdayRequest({
+                            method: 'post',
+                            url: `${recruitingBase}/prospects`,
+                            token: thirdPartyToken,
+                            data: prospect,
+                        });
+
+                        res.send({ status: 'ok', message: 'Workday candidate created', result: data });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -402,6 +503,16 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        // No prospect update endpoint is documented in the
+                        // public Workday Recruiting REST API.
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -464,6 +575,14 @@ const candidateServiceAts = new CandidateService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

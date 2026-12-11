@@ -66,6 +66,18 @@ const offerServiceAts = new OfferService(
                         break;
                     }
 
+                    case TP_ID.workday: {
+                        // No offers resource is documented in the public
+                        // Workday REST / Recruiting REST APIs (offers are
+                        // managed via SOAP business processes), so all offer
+                        // operations are unsupported for Workday.
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -213,6 +225,18 @@ const offerServiceAts = new OfferService(
                         });
                         break;
                     }
+                    case TP_ID.workday: {
+                        // No offers resource is documented in the public
+                        // Workday REST / Recruiting REST APIs (offers are
+                        // managed via SOAP business processes), so all offer
+                        // operations are unsupported for Workday.
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -256,6 +280,18 @@ const offerServiceAts = new OfferService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // No offers resource is documented in the public
+                        // Workday REST / Recruiting REST APIs (offers are
+                        // managed via SOAP business processes), so all offer
+                        // operations are unsupported for Workday.
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',
@@ -335,6 +371,18 @@ const offerServiceAts = new OfferService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        // No offers resource is documented in the public
+                        // Workday REST / Recruiting REST APIs (offers are
+                        // managed via SOAP business processes), so all offer
+                        // operations are unsupported for Workday.
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -377,6 +425,18 @@ const offerServiceAts = new OfferService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // No offers resource is documented in the public
+                        // Workday REST / Recruiting REST APIs (offers are
+                        // managed via SOAP business processes), so all offer
+                        // operations are unsupported for Workday.
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

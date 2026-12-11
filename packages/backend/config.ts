@@ -65,6 +65,12 @@ const config = {
 
     LEVER_CLIENT_ID: process.env.LEVER_CLIENT_ID!,
     LEVER_CLIENT_SECRET: process.env.LEVER_CLIENT_SECRET!,
+
+    // Workday is tenant-scoped: these credentials are only for Revert-hosted
+    // apps. The tenant REST endpoint (and therefore the OAuth authorize/token
+    // URLs) is per-app config (app_config.org_url), never a global default.
+    WORKDAY_CLIENT_ID: process.env.WORKDAY_CLIENT_ID!,
+    WORKDAY_CLIENT_SECRET: process.env.WORKDAY_CLIENT_SECRET!,
 };
 
 export default config;

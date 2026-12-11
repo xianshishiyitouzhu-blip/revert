@@ -467,6 +467,27 @@ export async function disunifyAtsObject<T extends Record<string, any>>({
 
             return processedObj;
         }
+
+        case TP_ID.workday: {
+            if (objType === 'candidate') {
+                // Reverse of the unify preprocess: the unified
+                // email_addresses [{value, type}] becomes Workday's single
+                // candidate.email string on the prospect payload.
+                // (transformedObj is typed Record<string, string> but holds
+                // nested values at runtime.)
+                const { email_addresses, ...rest } = transformedObj as Record<string, any>;
+                const email = email_addresses?.[0]?.value;
+                return {
+                    ...rest,
+                    candidate: {
+                        ...(rest.candidate || {}),
+                        ...(email ? { email } : {}),
+                    },
+                };
+            }
+
+            return processedObj;
+        }
     }
 }
 export async function disunifyAccountingObject<T extends Record<string, any>>({

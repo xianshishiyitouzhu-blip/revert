@@ -7,6 +7,7 @@ import { InternalServerError, NotFoundError } from '../../generated/typescript/a
 import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { ProxyService } from '../../generated/typescript/api/resources/ats/resources/proxy/service/ProxyService';
+import { resolveWorkdayUrls } from './workday';
 
 const proxyServiceAts = new ProxyService(
     {
@@ -57,6 +58,26 @@ const proxyServiceAts = new ProxyService(
                         const result: any = await axios({
                             method: method,
                             url: `https://api.lever.co/v1/${path}`,
+                            headers: headers,
+                            data: body,
+                            params: queryParams,
+                        });
+                        res.send({
+                            result: result.data,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Paths are relative to {origin}/ccx/api, e.g.
+                        // "v1/{tenant}/workers" or
+                        // "recruiting/v4/{tenant}/prospects".
+                        const { apiBase } = resolveWorkdayUrls(connection);
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                        };
+                        const result: any = await axios({
+                            method: method,
+                            url: `${apiBase}/${path}`,
                             headers: headers,
                             data: body,
                             params: queryParams,

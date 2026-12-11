@@ -1508,6 +1508,30 @@ const createIntegrationBlock = function (self, integration) {
                                 );
                             }
                         });
+                } else if (selectedIntegration.integrationId === 'workday') {
+                    const encodedRedirectUri = encodeURI(`${this.#REDIRECT_URL_BASE}/workday`);
+
+                    // Workday authorize endpoints are per-tenant, derived from
+                    // the app's org_url (tenant REST API endpoint).
+                    fetch(
+                        `${this.CORE_API_BASE_URL}ats/workday-app_config?revertPublicToken=${this.API_REVERT_PUBLIC_TOKEN}`,
+                    )
+                        .then((data) => data.json())
+                        .then((data) => {
+                            const orgUrl = new URL(data.org_url);
+                            const tenant = orgUrl.pathname.match(/\/ccx\/api\/v1\/([^/]+)/)[1];
+                            window.open(
+                                `${orgUrl.origin}/ccx/oauth2/${tenant}/authorize?client_id=${
+                                    selectedIntegration.clientId
+                                }&redirect_uri=${encodedRedirectUri}&response_type=code&state=${encodeURIComponent(
+                                    state,
+                                )}`,
+                            );
+                        })
+                        .catch((error) => {
+                            console.log(error);
+                            return this.renderFailedStage();
+                        });
                 } else if (selectedIntegration.integrationId === 'github') {
                     const encodedScopes = encodeURIComponent(scopes.join(','));
                     const encodedRedirectUri = encodeURI(`${this.#REDIRECT_URL_BASE}/github`);
